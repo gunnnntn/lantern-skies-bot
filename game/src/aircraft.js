@@ -2,9 +2,26 @@
 // cockpit, spinning propeller, nav lights and a lantern cargo pod.
 export function buildAircraft() {
   const plane = new THREE.Group();
-  const cream = new THREE.MeshStandardMaterial({ color: 0xf6ead2, roughness: 0.45, metalness: 0.15 });
-  const teal = new THREE.MeshStandardMaterial({ color: 0x177e89, roughness: 0.4, metalness: 0.2 });
-  const orange = new THREE.MeshStandardMaterial({ color: 0xe86a2a, roughness: 0.5, metalness: 0.1 });
+  // Painted-metal skin: panel lines, rivets and exhaust grime on canvas.
+  const skinCv = document.createElement('canvas'); skinCv.width = skinCv.height = 256;
+  const sx = skinCv.getContext('2d');
+  sx.fillStyle = '#f2e7d0'; sx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) {
+    sx.globalAlpha = 0.12 + Math.random() * 0.2;
+    sx.fillStyle = ['#d9cbae', '#e6dcc4', '#c9b995'][i % 3];
+    sx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  sx.globalAlpha = 1; sx.strokeStyle = 'rgba(110,96,72,.55)'; sx.lineWidth = 1.4;
+  for (let y = 0; y <= 256; y += 42) { sx.beginPath(); sx.moveTo(0, y); sx.lineTo(256, y); sx.stroke(); }
+  for (let x = 0; x <= 256; x += 64) { sx.beginPath(); sx.moveTo(x, 0); sx.lineTo(x, 256); sx.stroke(); }
+  sx.fillStyle = 'rgba(90,78,58,.8)';
+  for (let y = 4; y < 256; y += 42) for (let x = 6; x < 256; x += 16) sx.fillRect(x, y, 2, 2);
+  const skinTex = new THREE.CanvasTexture(skinCv);
+  skinTex.wrapS = skinTex.wrapT = THREE.RepeatWrapping; skinTex.repeat.set(3, 2);
+  if (THREE.SRGBColorSpace) skinTex.colorSpace = THREE.SRGBColorSpace;
+  const cream = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.34, metalness: 0.38 });
+  const teal = new THREE.MeshStandardMaterial({ color: 0x146b76, roughness: 0.32, metalness: 0.42 });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xd45e24, roughness: 0.38, metalness: 0.3 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.7 });
 
   const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(1.55, 7.5, 6, 14), cream);
@@ -48,6 +65,18 @@ export function buildAircraft() {
   }
   const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 12), orange);
   spinner.rotation.x = -Math.PI / 2; prop.add(spinner);
+  // Translucent prop disc: a spinning prop reads as a blur, not sticks.
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(3.65, 36),
+    new THREE.MeshBasicMaterial({ color: 0x2c2620, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  disc.position.z = -5.62; plane.add(disc);
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 1.7, 8),
+    new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.55, metalness: 0.7 }));
+  exhaust.rotation.x = Math.PI / 2 - 0.25; exhaust.position.set(1.25, -1.15, -3.6); plane.add(exhaust);
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.9, 5), dark);
+  antenna.position.set(0, 2.5, 1.6); antenna.rotation.x = 0.35; plane.add(antenna);
+  const landingLight = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff2c0 }));
+  landingLight.position.set(-4.6, 0.55, -2.05); plane.add(landingLight);
   prop.position.z = -5.6; plane.add(prop);
   plane.userData.prop = prop;
   return plane;
@@ -56,16 +85,39 @@ export function buildAircraft() {
 // Cockpit interior shown in first-person: dash, lit gauges, yoke and frame.
 export function buildCockpit() {
   const g = new THREE.Group();
-  const panelMat = new THREE.MeshBasicMaterial({ color: 0x24384c });
+  const panelCv = document.createElement('canvas'); panelCv.width = 512; panelCv.height = 128;
+  const px = panelCv.getContext('2d');
+  px.fillStyle = '#22303e'; px.fillRect(0, 0, 512, 128);
+  for (let i = 0; i < 5000; i++) { px.globalAlpha = 0.16; px.fillStyle = i % 2 ? '#2e4254' : '#18242f'; px.fillRect(Math.random() * 512, Math.random() * 128, 2, 2); }
+  px.globalAlpha = 1; px.fillStyle = '#8fa5b5';
+  for (const [x, y] of [[10,10],[502,10],[10,118],[502,118],[256,10],[256,118]]) { px.beginPath(); px.arc(x, y, 4, 0, 7); px.fill(); }
+  const panelTex = new THREE.CanvasTexture(panelCv);
+  if (THREE.SRGBColorSpace) panelTex.colorSpace = THREE.SRGBColorSpace;
+  const panelMat = new THREE.MeshBasicMaterial({ map: panelTex });
   const dash = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.15, 0.5), panelMat);
   dash.position.set(0, -1.25, -3.6); dash.rotation.x = -0.22; g.add(dash);
-  const gaugeFace = new THREE.MeshBasicMaterial({ color: 0x0e2a3a });
+  const gaugeCv = document.createElement('canvas'); gaugeCv.width = gaugeCv.height = 128;
+  const gx = gaugeCv.getContext('2d');
+  gx.fillStyle = '#10181f'; gx.beginPath(); gx.arc(64, 64, 62, 0, 7); gx.fill();
+  gx.strokeStyle = '#c8d6de'; gx.fillStyle = '#e8f0f4'; gx.font = 'bold 15px sans-serif'; gx.textAlign = 'center';
+  for (let i = 0; i <= 10; i++) {
+    const a = Math.PI * 0.75 + i * Math.PI * 1.5 / 10;
+    const x1 = 64 + Math.cos(a) * 46, y1 = 64 + Math.sin(a) * 46;
+    const x2 = 64 + Math.cos(a) * 56, y2 = 64 + Math.sin(a) * 56;
+    gx.lineWidth = i % 5 === 0 ? 3.4 : 1.8;
+    gx.beginPath(); gx.moveTo(x1, y1); gx.lineTo(x2, y2); gx.stroke();
+    if (i % 2 === 0) gx.fillText(String(i), 64 + Math.cos(a) * 35, 69 + Math.sin(a) * 35);
+  }
+  gx.fillStyle = '#d45e24'; gx.beginPath(); gx.arc(64, 64, 56, -0.5, 0.35); gx.lineWidth = 5; gx.strokeStyle = '#d45e24'; gx.stroke();
+  const gaugeTex = new THREE.CanvasTexture(gaugeCv);
+  if (THREE.SRGBColorSpace) gaugeTex.colorSpace = THREE.SRGBColorSpace;
+  const gaugeFace = new THREE.MeshBasicMaterial({ map: gaugeTex, transparent: true });
   const needleMat = new THREE.MeshBasicMaterial({ color: 0xffd76a });
   const needles = [];
   const labels = [-1.9, -0.95, 0, 0.95, 1.9];
   labels.forEach((x, i) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 8, 24),
-      new THREE.MeshBasicMaterial({ color: 0x9fd8ff }));
+      new THREE.MeshStandardMaterial({ color: 0x9aa8b2, roughness: 0.35, metalness: 0.8 }));
     ring.position.set(x, -1.08, -3.32); g.add(ring);
     const face = new THREE.Mesh(new THREE.CircleGeometry(0.29, 24), gaugeFace);
     face.position.set(x, -1.08, -3.33); g.add(face);

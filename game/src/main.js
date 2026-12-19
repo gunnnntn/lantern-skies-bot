@@ -18,12 +18,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.2;
 document.getElementById('scene').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 9000);
-buildWorld(scene, shot === 5);
+const world = buildWorld(scene, shot === 5);
 const aircraft = buildAircraft(); scene.add(aircraft);
 const cockpit = buildCockpit(); cockpit.visible = false; scene.add(cockpit);
 const plane = new FlightModel();
@@ -101,6 +101,23 @@ function frame(now) {
   if (cockpit.visible) cockpit.userData.needles.forEach((n, i) => {
     n.rotation.z = [-2.2 + plane.speed / 60, -2.2 + plane.pos.y / 140, -plane.bank * 1.4,
       -2.2 + plane.throttle * 4.4, -2.2 + plane.fuel / 24][i];
+  });
+  // Living water, breathing foam, drifting cloud shadows and birds.
+  const t = now / 1000;
+  if (world.sea) { world.sea.userData.bump.offset.set(t * 0.006, t * 0.0042); }
+  if (world.foam) {
+    world.foam.userData.tex.offset.x = t * 0.03;
+    world.foam.material.opacity = 0.72 + Math.sin(t * 0.9) * 0.16;
+  }
+  if (world.cloudShadows) {
+    world.cloudShadows.position.x = Math.sin(t * 0.011) * 130;
+    world.cloudShadows.position.z = Math.cos(t * 0.008) * 90;
+  }
+  if (world.birds) world.birds.children.forEach((b, i) => {
+    b.position.x += Math.sin(b.rotation.y) * dt * 7;
+    b.position.z += Math.cos(b.rotation.y) * dt * 7;
+    b.position.y += Math.sin(t * 2.1 + i * 1.7) * dt * 1.6;
+    if (Math.abs(b.position.x) > 620) b.rotation.y += Math.PI;
   });
   hud.update(plane, missions);
   renderer.render(scene, camera);
