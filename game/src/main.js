@@ -1,0 +1,109 @@
+// Lantern Skies — Archipelago Courier. A complete flight game: chase and
+// cockpit views over an island, golden mission rings, fuel and hull, and a
+// lit runway landing to finish the sortie. ?shot=1..5 poses the plane for
+// the maker's screenshots (real renders of this same scene).
+import { FlightModel } from './flight-model.js';
+import { buildWorld, islandHeight } from './terrain.js';
+import { buildAircraft, buildCockpit } from './aircraft.js';
+import { Missions } from './missions.js';
+import { CameraRig } from './camera-rig.js';
+import { FlightAudio } from './audio.js';
+import { Hud } from './hud.js';
+
+const params = new URLSearchParams(location.search);
+const shot = Number(params.get('shot') || 0);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+document.getElementById('scene').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 9000);
+buildWorld(scene, shot === 5);
+const aircraft = buildAircraft(); scene.add(aircraft);
+const cockpit = buildCockpit(); cockpit.visible = false; scene.add(cockpit);
+const plane = new FlightModel();
+const missions = new Missions(scene);
+const rig = new CameraRig(camera);
+const audio = new FlightAudio();
+const hud = new Hud();
+
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true; audio.start();
+  if (e.code === 'KeyC') rig.cycle();
+  if (e.code === 'KeyR') { plane.reset(); missions.index = 0; missions.score = 0; missions.landed = false; missions.refresh(); }
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', (e) => keys[e.code] = false);
+addEventListener('pointerdown', () => audio.start());
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function readInput() {
+  return {
+    throttleUp: keys.KeyW || keys.ShiftLeft,
+    throttleDown: keys.KeyS || keys.ControlLeft,
+    bank: (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0),
+    pitch: (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0),
+    brake: keys.Space,
+  };
+}
+
+// Screenshot poses: same world, plane placed mid-sortie in each view.
+const POSES = {
+  1: { pos: [-330, 172, 430], heading: 0.49, pitch: 0.03, bank: -0.28, speed: 72, throttle: 0.68, mode: 'chase', ring: 0 },
+  2: { pos: [-150, 215, 150], heading: 0.59, pitch: 0.05, bank: 0.18, speed: 84, throttle: 0.74, mode: 'cockpit', ring: 1 },
+  3: { pos: [120, 250, -60], heading: 1.85, pitch: 0.02, bank: 0.42, speed: 90, throttle: 0.8, mode: 'side', ring: 2 },
+  4: { pos: [40, 52, 575], heading: 0, pitch: -0.06, bank: 0.02, speed: 46, throttle: 0.34, mode: 'chase', ring: 5 },
+  5: { pos: [-520, 210, -240], heading: 2.25, pitch: 0.04, bank: -0.35, speed: 78, throttle: 0.66, mode: 'chase', ring: 2 },
+};
+if (POSES[shot]) {
+  const p = POSES[shot];
+  plane.pos.set(...p.pos); plane.heading = p.heading; plane.pitch = p.pitch;
+  plane.bank = p.bank; plane.speed = p.speed; plane.throttle = p.throttle;
+  plane.fuel = 72; plane.hull = 94;
+  missions.index = p.ring; missions.score = 1250; missions.refresh();
+  rig.mode = p.mode;
+  rig.smoothed.copy(plane.pos).add(new THREE.Vector3(-Math.sin(p.heading) * 34, 11, Math.cos(p.heading) * 34));
+}
+
+let last = performance.now(), stallBeep = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!shot) {
+    plane.step(dt, readInput(), islandHeight);
+    missions.update(plane, dt, (kind, text) => {
+      hud.banner(text);
+      if (kind === 'ring') audio.ring();
+      if (kind === 'landed') audio.landed();
+    });
+    if (plane.crashed && !frame.crashShown) { frame.crashShown = true; rig.shake = 2.4; audio.crash(); hud.banner('CRASHED — press R', 4); }
+    if (!plane.crashed) frame.crashShown = false;
+    if (plane.stalled && now - stallBeep > 700) { stallBeep = now; audio.stall(); }
+    audio.update(plane);
+  }
+  aircraft.position.copy(plane.pos);
+  aircraft.rotation.set(0, 0, 0);
+  aircraft.rotateY(-plane.heading);
+  aircraft.rotateX(-plane.pitch);
+  aircraft.rotateZ(-plane.bank);
+  aircraft.visible = rig.mode !== 'cockpit';
+  aircraft.userData.prop.rotation.z += dt * (6 + plane.throttle * 55);
+  rig.update(plane, shot ? 1 : dt, cockpit);
+  if (cockpit.visible) cockpit.userData.needles.forEach((n, i) => {
+    n.rotation.z = [-2.2 + plane.speed / 60, -2.2 + plane.pos.y / 140, -plane.bank * 1.4,
+      -2.2 + plane.throttle * 4.4, -2.2 + plane.fuel / 24][i];
+  });
+  hud.update(plane, missions);
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+window.__lanternSkies = { plane, missions, rig };

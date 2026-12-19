@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lantern Skies — Archipelago Courier</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1e33;font-family:"Segoe UI",system-ui,sans-serif;color:#eaf6ff}
+  #scene{position:fixed;inset:0}
+  .hud{position:fixed;pointer-events:none;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+  #topbar{top:14px;left:0;right:0;display:flex;justify-content:center;gap:26px;font-weight:700;font-size:21px;letter-spacing:.06em}
+  #topbar .lab{display:block;font-size:10px;font-weight:600;letter-spacing:.28em;color:#9fd8ff;text-align:center}
+  #compass{top:66px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:.3em;color:#ffe9b0;white-space:nowrap}
+  #mission{top:14px;left:16px;background:rgba(6,24,42,.62);border:1px solid rgba(159,216,255,.45);border-radius:10px;padding:10px 14px;max-width:300px}
+  #mission h1{margin:0 0 3px;font-size:17px;letter-spacing:.04em}
+  #mission p{margin:0;font-size:13px;color:#cfeaff;line-height:1.35}
+  #gauges{left:16px;bottom:16px;display:flex;gap:10px}
+  .gauge{background:rgba(6,24,42,.62);border:1px solid rgba(159,216,255,.45);border-radius:10px;padding:8px 12px;width:118px}
+  .gauge .lab{font-size:10px;letter-spacing:.24em;color:#9fd8ff}
+  .bar{height:9px;background:rgba(255,255,255,.16);border-radius:5px;margin-top:5px;overflow:hidden}
+  .fill{height:100%;border-radius:5px;background:linear-gradient(90deg,#ffb347,#ffe9b0)}
+  #hullfill{background:linear-gradient(90deg,#3ddc84,#b6ffd2)}
+  #throttle{right:16px;bottom:16px;text-align:center;background:rgba(6,24,42,.62);border:1px solid rgba(159,216,255,.45);border-radius:10px;padding:8px 14px}
+  #throttle .big{font-size:26px;font-weight:800}
+  #banner{top:34%;left:0;right:0;text-align:center;font-size:40px;font-weight:800;letter-spacing:.08em;color:#ffe9b0}
+  #help{bottom:14px;left:50%;transform:translateX(-50%);font-size:12.5px;color:#cfeaff;background:rgba(6,24,42,.5);padding:6px 14px;border-radius:20px;white-space:nowrap}
+  #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,rgba(2,10,20,.45) 100%)}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="vignette"></div>
+<div class="hud" id="mission"><h1>🏮 Lantern Skies</h1><p id="missionText">Deliver the lanterns: fly through the glowing rings, then land on the island runway.</p></div>
+<div class="hud" id="topbar">
+  <div><span class="lab">ALTITUDE</span><span id="alt">0</span> m</div>
+  <div><span class="lab">AIRSPEED</span><span id="spd">0</span> km/h</div>
+  <div><span class="lab">HEADING</span><span id="hdg">000°</span></div>
+  <div><span class="lab">SCORE</span><span id="score">0</span></div>
+</div>
+<div class="hud" id="compass">N · · · NE · · · E · · · SE · · · S · · · SW · · · W · · · NW</div>
+<div class="hud" id="gauges">
+  <div class="gauge"><span class="lab">FUEL</span><div class="bar"><div class="fill" id="fuelfill" style="width:100%"></div></div></div>
+  <div class="gauge"><span class="lab">HULL</span><div class="bar"><div class="fill" id="hullfill" style="width:100%"></div></div></div>
+</div>
+<div class="hud" id="throttle"><div class="lab" style="font-size:10px;letter-spacing:.24em;color:#9fd8ff">THROTTLE</div><div class="big" id="thr">55%</div></div>
+<div class="hud" id="banner"></div>
+<div class="hud" id="help">W/S throttle · ←/→ or A/D bank · ↑/↓ pitch · C camera · Space brake · R restart</div>
+<script src="vendor/three.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
