@@ -283,7 +283,7 @@ grassBladeTex.wrapS = grassBladeTex.wrapT = THREE.ClampToEdgeWrapping;
 
 export function buildWorld(scene, sunset, renderer) {
   const sunDir = sunset ? new THREE.Vector3(-0.85, 0.17, -0.38) : new THREE.Vector3(0.58, 0.6, -0.42);
-  const sun = new THREE.DirectionalLight(sunset ? 0xff9a4e : 0xffdfae, sunset ? 3.3 : 2.95);
+  const sun = new THREE.DirectionalLight(sunset ? 0xff9a4e : 0xfff0da, sunset ? 3.3 : 2.6);
   sun.position.copy(sunDir).multiplyScalar(1400);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -292,9 +292,9 @@ export function buildWorld(scene, sunset, renderer) {
   sun.shadow.camera.near = 200; sun.shadow.camera.far = 3200;
   sun.shadow.bias = -0.00035; sun.shadow.normalBias = 2.4;
   scene.add(sun); scene.add(sun.target);
-  scene.add(new THREE.HemisphereLight(sunset ? 0xffc9a3 : 0xa9c8e4, 0x33482f, sunset ? 0.92 : 0.86));
+  scene.add(new THREE.HemisphereLight(sunset ? 0xffc9a3 : 0xbcd9f2, 0x33482f, sunset ? 0.92 : 0.95));
   // Aerial perspective: distance desaturates into the horizon haze colour.
-  scene.fog = new THREE.Fog(sunset ? 0xd9a37e : 0xc2d8e8, 400, sunset ? 2350 : 2750);
+  scene.fog = new THREE.Fog(sunset ? 0xc98a5e : 0xbcd4e6, sunset ? 550 : 680, sunset ? 2600 : 3200);
   const sky = buildSky(sunset, sunDir);
   scene.add(sky);
   // NOTE: PMREM sky IBL was tried and dropped — on software rendering it
@@ -358,10 +358,10 @@ function buildIsland() {
   for (let i = 0; i < pos.count; i++) heights[i] = islandHeight(pos.getX(i), pos.getZ(i));
   const C = (hex) => new THREE.Color(hex);
   // Muted, slightly desaturated natural palette — candy colours read cartoon.
-  const sand = C(0xdfc794), wetSand = C(0xbfa06e), meadow = C(0x5d8348), grass = C(0x466e3a),
-    forest = C(0x2f5433), deepForest = C(0x224228), dry = C(0x8f9458), rock = C(0x6f6963), darkRock = C(0x4a443e),
+  const sand = C(0xdfc794), wetSand = C(0xbfa06e), meadow = C(0x63904a), grass = C(0x4c7a3e),
+    forest = C(0x35663a), deepForest = C(0x274c2c), dry = C(0x7e854e), rock = C(0x5f5952), darkRock = C(0x4a443e),
     snow = C(0xeef3f6), seabed = C(0x8aa37c), c = new THREE.Color(), tmp = new THREE.Color();
-  const fieldTones = [0x6f9c46, 0x93a84e, 0xc7ab5a, 0x55853e, 0xb08d46, 0x7da354].map(C);
+  const fieldTones = [0x527a3a, 0x6d8742, 0x8a7a42, 0x426634, 0x77683a, 0x5c7f42].map(C);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), h = heights[i];
     pos.setY(i, h);
@@ -376,13 +376,13 @@ function buildIsland() {
     else if (h < 7) c.copy(sand).lerp(meadow, (h - 2.2) / 4.8);
     else if (h < 34) {
       const cell = hash2(Math.floor((x + 400) / 74), Math.floor((z + 400) / 74));
-      const fieldy = Math.hypot(x - 20, z - 330) < 520 && slope < 0.32;
+      const fieldy = Math.hypot(x - 20, z - 330) < 430 && slope < 0.2 && h < 27;
       c.copy(fieldy ? fieldTones[Math.floor(cell * fieldTones.length)] : meadow);
       c.lerp(grass, n * 0.55);
     }
     else if (h < 94) c.copy(grass).lerp(forest, (h - 34) / 60).lerp(deepForest, n * 0.45);
-    else if (h < 168) c.copy(forest).lerp(rock, Math.min(1, Math.max(0, (h - 112) / 70) + slope * 0.3));
-    else c.copy(rock).lerp(snow, Math.min(1, (h - 168) / 20 + n * 0.22));
+    else if (h < 188) c.copy(forest).lerp(rock, Math.min(1, Math.max(0, (h - 122) / 76) + slope * 0.3));
+    else c.copy(rock).lerp(snow, Math.min(1, (h - 188) / 18 + n * 0.18));
     if (slope > 0.4 && h > 9) {
       c.lerp(tmp.copy(darkRock).lerp(rock, n), Math.min(0.88, (slope - 0.4) * 1.8));
       // sedimentary strata bands on cliff faces
