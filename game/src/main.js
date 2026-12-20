@@ -58,7 +58,7 @@ function readInput() {
 
 // Screenshot poses: same world, plane placed mid-sortie in each view.
 const POSES = {
-  1: { pos: [-330, 172, 430], heading: 0.49, pitch: 0.03, bank: -0.28, speed: 72, throttle: 0.68, mode: 'chase', ring: 0 },
+  1: { pos: [-148, 162, 488], heading: -0.55, pitch: 0.03, bank: -0.24, speed: 72, throttle: 0.68, mode: 'chase', ring: 0 },
   2: { pos: [-150, 215, 150], heading: 0.59, pitch: 0.05, bank: 0.18, speed: 84, throttle: 0.74, mode: 'cockpit', ring: 1 },
   3: { pos: [120, 250, -60], heading: 1.85, pitch: 0.02, bank: 0.42, speed: 90, throttle: 0.8, mode: 'side', ring: 2 },
   4: { pos: [40, 52, 575], heading: 0, pitch: -0.06, bank: 0.02, speed: 46, throttle: 0.34, mode: 'chase', ring: 5 },
@@ -75,8 +75,11 @@ if (POSES[shot]) {
 }
 
 let last = performance.now(), stallBeep = 0;
+let shotFrames = 0;
 function frame(now) {
-  requestAnimationFrame(frame);
+  // Screenshot poses freeze after a few frames: the pose is static anyway,
+  // and this keeps headless capture fast on software rendering.
+  if (!shot || shotFrames++ < 900) requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (!shot) {
     plane.step(dt, readInput(), islandHeight);
@@ -107,7 +110,35 @@ function frame(now) {
   if (world.sea) { world.sea.userData.bump.offset.set(t * 0.006, t * 0.0042); }
   if (world.foam) {
     world.foam.userData.tex.offset.x = t * 0.03;
-    world.foam.material.opacity = 0.72 + Math.sin(t * 0.9) * 0.16;
+    world.foam.material.opacity = world.foam.userData.baseOpacity * (0.85 + Math.sin(t * 0.9) * 0.18);
+  }
+  if (world.foam2) {
+    world.foam2.userData.tex.offset.x = -t * 0.018;
+    world.foam2.material.opacity = world.foam2.userData.baseOpacity * (0.8 + Math.sin(t * 0.7 + 2) * 0.25);
+  }
+  if (world.beam) world.beam.rotation.y = t * 0.55;
+  if (aircraft.userData.strobe) {
+    const blink = (t % 1.4) < 0.07 || ((t + 0.18) % 1.4) < 0.07;
+    aircraft.userData.strobe.visible = blink;
+    aircraft.userData.beacon.visible = Math.sin(t * 4.4) > 0.25;
+  }
+  if (world.cars) for (const car of world.cars) {
+    car.t += dt * car.speed;
+    if (car.t > 1) car.t = 0; if (car.t < 0) car.t = 1;
+    const segs = car.route.length - 1, f = car.t * segs, i = Math.min(segs - 1, Math.floor(f)), u = f - i;
+    const [ax, az] = car.route[i], [bx, bz] = car.route[i + 1];
+    const x = ax + (bx - ax) * u, z = az + (bz - az) * u;
+    const heading = Math.atan2(bx - ax, bz - az) + (car.speed < 0 ? Math.PI : 0);
+    car.mesh.position.set(x + Math.cos(heading) * car.lane,
+      islandHeight(x, z) + 0.55, z - Math.sin(heading) * car.lane);
+    car.mesh.rotation.y = heading;
+  }
+  if (world.smoke) for (const p of world.smoke) {
+    p.phase = (p.phase + dt * 0.09) % 1;
+    const k = p.phase;
+    p.sp.position.set(p.x + k * 9, p.y + k * 26, p.z + k * 4);
+    const sc = 4 + k * 17; p.sp.scale.set(sc, sc * 0.72, 1);
+    p.sp.material.opacity = 0.17 * Math.sin(Math.min(1, k * 1.15) * Math.PI);
   }
   if (world.cloudShadows) {
     world.cloudShadows.position.x = Math.sin(t * 0.011) * 130;

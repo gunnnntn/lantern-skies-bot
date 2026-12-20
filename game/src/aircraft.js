@@ -11,6 +11,10 @@ export function buildAircraft() {
     sx.fillStyle = ['#d9cbae', '#e6dcc4', '#c9b995'][i % 3];
     sx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
   }
+  for (let i = 0; i < 46; i++) { // exhaust/oil weathering streaks
+    sx.globalAlpha = 0.05 + Math.random() * 0.13; sx.fillStyle = '#5c4a34';
+    sx.fillRect(Math.random() * 256, Math.random() * 200, 2 + Math.random() * 4, 22 + Math.random() * 60);
+  }
   sx.globalAlpha = 1; sx.strokeStyle = 'rgba(110,96,72,.55)'; sx.lineWidth = 1.4;
   for (let y = 0; y <= 256; y += 42) { sx.beginPath(); sx.moveTo(0, y); sx.lineTo(256, y); sx.stroke(); }
   for (let x = 0; x <= 256; x += 64) { sx.beginPath(); sx.moveTo(x, 0); sx.lineTo(x, 256); sx.stroke(); }
@@ -29,8 +33,17 @@ export function buildAircraft() {
   const stripe = new THREE.Mesh(new THREE.CapsuleGeometry(1.58, 2.2, 4, 14), orange);
   stripe.rotation.x = Math.PI / 2; stripe.position.z = 2.4; plane.add(stripe);
 
+  const glassCv = document.createElement('canvas'); glassCv.width = 128; glassCv.height = 128;
+  const gg = glassCv.getContext('2d');
+  const grad = gg.createLinearGradient(0, 0, 40, 128);
+  grad.addColorStop(0, '#d9eefc'); grad.addColorStop(0.45, '#7fb2d4');
+  grad.addColorStop(0.72, '#3c5c74'); grad.addColorStop(1, '#24384a');
+  gg.fillStyle = grad; gg.fillRect(0, 0, 128, 128);
+  gg.fillStyle = 'rgba(255,255,255,.75)'; gg.fillRect(18, 0, 9, 128); // sky streak
+  const glassTex = new THREE.CanvasTexture(glassCv);
+  if (THREE.SRGBColorSpace) glassTex.colorSpace = THREE.SRGBColorSpace;
   const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.35, 18, 12),
-    new THREE.MeshStandardMaterial({ color: 0x9fd8ff, roughness: 0.12, metalness: 0.4, transparent: true, opacity: 0.82, emissive: 0x224455 }));
+    new THREE.MeshStandardMaterial({ map: glassTex, roughness: 0.08, metalness: 0.55, transparent: true, opacity: 0.94, emissive: 0x16242e }));
   canopy.scale.set(0.92, 0.72, 1.7); canopy.position.set(0, 1.15, -0.4); plane.add(canopy);
 
   const wing = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.32, 2.6), teal);
@@ -77,8 +90,14 @@ export function buildAircraft() {
   const landingLight = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8),
     new THREE.MeshBasicMaterial({ color: 0xfff2c0 }));
   landingLight.position.set(-4.6, 0.55, -2.05); plane.add(landingLight);
+  const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  strobe.position.set(0, 3.5, 4.9); plane.add(strobe);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xff3838 }));
+  beacon.position.set(0, 1.75, 1.8); plane.add(beacon);
   prop.position.z = -5.6; plane.add(prop);
-  plane.userData.prop = prop;
+  plane.userData.prop = prop; plane.userData.strobe = strobe; plane.userData.beacon = beacon;
   return plane;
 }
 
@@ -126,6 +145,34 @@ export function buildCockpit() {
     needle.position.set(x, -1.08, -3.3); needle.rotation.z = -0.8 + i * 0.45;
     g.add(needle); needles.push(needle);
   });
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.22, 1.15),
+    new THREE.MeshStandardMaterial({ color: 0x1a222c, roughness: 0.92 }));
+  shield.position.set(0, -0.52, -3.85); shield.rotation.x = 0.3; g.add(shield);
+  const labelCv = document.createElement('canvas'); labelCv.width = 512; labelCv.height = 32;
+  const lx = labelCv.getContext('2d');
+  lx.fillStyle = '#22303e'; lx.fillRect(0, 0, 512, 32);
+  lx.fillStyle = '#cfe0ea'; lx.font = 'bold 17px sans-serif'; lx.textAlign = 'center';
+  ['SPEED', 'ALT', 'ATT', 'THR', 'FUEL'].forEach((t, i) => lx.fillText(t, 62 + i * 97, 22));
+  const labelTex = new THREE.CanvasTexture(labelCv);
+  if (THREE.SRGBColorSpace) labelTex.colorSpace = THREE.SRGBColorSpace;
+  const labels2 = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.29),
+    new THREE.MeshBasicMaterial({ map: labelTex }));
+  labels2.position.set(0, -0.66, -3.34); g.add(labels2);
+  const console_ = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.75, 2.3), panelMat);
+  console_.position.set(1.55, -1.95, -2.5); console_.rotation.x = -0.12; g.add(console_);
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.85, 6),
+    new THREE.MeshStandardMaterial({ color: 0x9aa8b2, metalness: 0.8, roughness: 0.35 }));
+  lever.position.set(1.55, -1.35, -2.75); lever.rotation.x = -0.5; g.add(lever);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd45e24, roughness: 0.5 }));
+  knob.position.set(1.55, -1.02, -2.95); g.add(knob);
+  const compass = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xe8f0f4, roughness: 0.25 }));
+  compass.position.set(0, -0.38, -3.55); g.add(compass);
+  for (const side of [-1, 1]) {
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 3.4), panelMat);
+    sill.position.set(side * 2.45, -1.7, -2.2); g.add(sill);
+  }
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.62),
     new THREE.MeshBasicMaterial({ color: 0x1d7a5f }));
   screen.position.set(0, -1.62, -3.34); g.add(screen);
