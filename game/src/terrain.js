@@ -266,6 +266,7 @@ const foliageTex = canvasTex(256, 256, (ctx, w, h) => {
   speckle(ctx, w, h, 5500, ['#243e22', '#8fae6a', '#a8c07e'], 1, 2.4, 0.65);
 }, 2, 2);
 const foliageN = normalFrom(foliageTex, 2.4);
+const waterN = normalFrom(waterBump, 1.6);
 // Alpha grass blades for instanced tufts near village and runway.
 const grassBladeTex = canvasTex(128, 128, (ctx, w, h) => {
   ctx.clearRect(0, 0, w, h);
@@ -280,20 +281,24 @@ const grassBladeTex = canvasTex(128, 128, (ctx, w, h) => {
 });
 grassBladeTex.wrapS = grassBladeTex.wrapT = THREE.ClampToEdgeWrapping;
 
-export function buildWorld(scene, sunset) {
-  const sunDir = sunset ? new THREE.Vector3(-0.82, 0.24, -0.42) : new THREE.Vector3(0.55, 0.78, -0.38);
-  const sun = new THREE.DirectionalLight(sunset ? 0xffa860 : 0xffe9c4, sunset ? 3.4 : 3.15);
+export function buildWorld(scene, sunset, renderer) {
+  const sunDir = sunset ? new THREE.Vector3(-0.85, 0.17, -0.38) : new THREE.Vector3(0.58, 0.6, -0.42);
+  const sun = new THREE.DirectionalLight(sunset ? 0xff9a4e : 0xffdfae, sunset ? 3.3 : 2.95);
   sun.position.copy(sunDir).multiplyScalar(1400);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -780; sun.shadow.camera.right = 780;
-  sun.shadow.camera.top = 780; sun.shadow.camera.bottom = -780;
+  sun.shadow.camera.left = -640; sun.shadow.camera.right = 640;
+  sun.shadow.camera.top = 640; sun.shadow.camera.bottom = -640;
   sun.shadow.camera.near = 200; sun.shadow.camera.far = 3200;
   sun.shadow.bias = -0.00035; sun.shadow.normalBias = 2.4;
   scene.add(sun); scene.add(sun.target);
-  scene.add(new THREE.HemisphereLight(sunset ? 0xffc9a3 : 0xbcd9f2, 0x2e4a34, sunset ? 1.05 : 1.02));
-  scene.fog = new THREE.Fog(sunset ? 0xcfa68c : 0xbdd6e6, 640, 3300);
-  scene.add(buildSky(sunset, sunDir));
+  scene.add(new THREE.HemisphereLight(sunset ? 0xffc9a3 : 0xa9c8e4, 0x33482f, sunset ? 0.92 : 0.86));
+  // Aerial perspective: distance desaturates into the horizon haze colour.
+  scene.fog = new THREE.Fog(sunset ? 0xd9a37e : 0xc2d8e8, 400, sunset ? 2350 : 2750);
+  const sky = buildSky(sunset, sunDir);
+  scene.add(sky);
+  // NOTE: PMREM sky IBL was tried and dropped — on software rendering it
+  // stalls scene load for minutes; hemisphere + sun carry the bounce.
   scene.add(buildIsland());
   scene.add(buildFields());
   const sea = buildSea(sunset); scene.add(sea);
@@ -311,6 +316,12 @@ export function buildWorld(scene, sunset) {
   scene.add(buildGrassTufts());
   const life = buildLife(sunset); scene.add(life.group);
   const foam2 = buildFoam(34, 0.34); scene.add(foam2);
+  // Keep IBL subtle (this three build has no scene.environmentIntensity).
+  scene.traverse((o) => {
+    if (o.isMesh && o.material && o.material.isMeshStandardMaterial)
+      o.material.envMapIntensity = 0.42;
+  });
+  if (sea.material) sea.material.envMapIntensity = 1.15;
   return { sea, foam, foam2, cloudShadows, birds,
     cars: life.cars, smoke: life.smoke, beam: village.userData.beam };
 }
@@ -319,9 +330,9 @@ function buildSky(sunset, sunDir) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: {
-      top: { value: new THREE.Color(sunset ? 0x42608f : 0x4a7fb0) },
-      mid: { value: new THREE.Color(sunset ? 0xb98a72 : 0x93bcd8) },
-      low: { value: new THREE.Color(sunset ? 0xe3c2a4 : 0xe4eff3) },
+      top: { value: new THREE.Color(sunset ? 0x354e78 : 0x35648f) },
+      mid: { value: new THREE.Color(sunset ? 0xa87a68 : 0x7fa8c8) },
+      low: { value: new THREE.Color(sunset ? 0xe8b98c : 0xdcebf2) },
       sunDir: { value: sunDir.clone().normalize() },
       sunCol: { value: new THREE.Color(sunset ? 0xffab58 : 0xfff0c8) },
     },
@@ -329,10 +340,11 @@ function buildSky(sunset, sunDir) {
     fragmentShader: `varying vec3 vDir; uniform vec3 top, mid, low, sunDir, sunCol;
       void main(){
         float h = clamp(vDir.y, -0.08, 1.0);
-        vec3 c = h < 0.16 ? mix(low, mid, smoothstep(-0.02, 0.16, h)) : mix(mid, top, smoothstep(0.16, 0.72, h));
+        vec3 c = h < 0.14 ? mix(low, mid, smoothstep(-0.03, 0.14, h)) : mix(mid, top, smoothstep(0.14, 0.62, h));
         float s = max(dot(normalize(vDir), sunDir), 0.0);
-        c += sunCol * (pow(s, 340.0) * 2.2 + pow(s, 24.0) * 0.34 + pow(s, 4.0) * 0.1);
-        gl_FragColor = vec4(c, 1.0);
+        c += sunCol * (pow(s, 900.0) * 3.2 + pow(s, 180.0) * 0.9 + pow(s, 18.0) * 0.3 + pow(s, 3.0) * 0.12);
+        float dith = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        gl_FragColor = vec4(c + (dith - 0.5) / 255.0, 1.0);
       }`,
   });
   return new THREE.Mesh(new THREE.SphereGeometry(4300, 32, 16), mat);
@@ -346,8 +358,8 @@ function buildIsland() {
   for (let i = 0; i < pos.count; i++) heights[i] = islandHeight(pos.getX(i), pos.getZ(i));
   const C = (hex) => new THREE.Color(hex);
   // Muted, slightly desaturated natural palette — candy colours read cartoon.
-  const sand = C(0xe6d0a0), wetSand = C(0xcbaa72), meadow = C(0x74a557), grass = C(0x5d8f4c),
-    forest = C(0x3f7040), deepForest = C(0x2f5c36), dry = C(0x9aa15c), rock = C(0x77706a), darkRock = C(0x514a44),
+  const sand = C(0xdfc794), wetSand = C(0xbfa06e), meadow = C(0x5d8348), grass = C(0x466e3a),
+    forest = C(0x2f5433), deepForest = C(0x224228), dry = C(0x8f9458), rock = C(0x6f6963), darkRock = C(0x4a443e),
     snow = C(0xeef3f6), seabed = C(0x8aa37c), c = new THREE.Color(), tmp = new THREE.Color();
   const fieldTones = [0x6f9c46, 0x93a84e, 0xc7ab5a, 0x55853e, 0xb08d46, 0x7da354].map(C);
   for (let i = 0; i < pos.count; i++) {
@@ -378,13 +390,18 @@ function buildIsland() {
     }
     if (h > 150) c.multiplyScalar(0.94 + n2 * 0.12); // scree variation high up
     if (h > 6 && h < 90) c.lerp(dry, Math.max(0, fbm(x * 0.006 + 17, z * 0.006 + 5, 3) - 0.58) * 1.5);
-    c.multiplyScalar(0.94 + n * 0.18 + n2 * 0.08);
+    // Macro patchiness + hollow shading: real ground is never one even tone.
+    const macro = fbm(x * 0.0028 + 31, z * 0.0028 + 13, 3);
+    c.multiplyScalar((0.9 + macro * 0.2) * (0.92 + n * 0.18 + n2 * 0.08));
+    if (h > 4 && slope < 0.18) c.multiplyScalar(0.96); // valley floors sit darker
     colors.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
+  const islandRough = roughTex.clone(); islandRough.repeat.set(80, 80); islandRough.needsUpdate = true;
   const island = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    vertexColors: true, map: detailTex, normalMap: detailN, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.98 }));
+    vertexColors: true, map: detailTex, normalMap: detailN, normalScale: new THREE.Vector2(0.7, 0.7),
+    roughnessMap: islandRough, roughness: 1 }));
   island.receiveShadow = true;
   return island;
 }
@@ -419,9 +436,9 @@ function buildSea(sunset) {
   const geo = new THREE.CircleGeometry(4300, 96);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = [];
-  const shallow = new THREE.Color(sunset ? 0x2f7d94 : 0x2a8aa3),
-    mid = new THREE.Color(sunset ? 0x245e80 : 0x1c6b96),
-    deep = new THREE.Color(sunset ? 0x173d5e : 0x124e78), c = new THREE.Color();
+  const shallow = new THREE.Color(sunset ? 0x2a6e84 : 0x237a8c),
+    mid = new THREE.Color(sunset ? 0x1e4f6e : 0x175d82),
+    deep = new THREE.Color(sunset ? 0x122f4c : 0x0e4066), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const d = Math.hypot(pos.getX(i), pos.getZ(i));
     if (d < 1050) c.copy(shallow).lerp(mid, Math.max(0, (d - 600) / 450));
@@ -430,8 +447,9 @@ function buildSea(sunset) {
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const sea = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.16, metalness: 0.12,
-    bumpMap: waterBump, bumpScale: 1.6, transparent: true, opacity: 0.97 }));
+    vertexColors: true, roughness: 0.09, metalness: 0.05,
+    normalMap: waterN, normalScale: new THREE.Vector2(0.55, 0.55),
+    bumpMap: waterBump, bumpScale: 0.7, transparent: true, opacity: 0.97 }));
   sea.position.y = 0.35;
   sea.userData.bump = waterBump;
   // Fresnel sky sheen: grazing angles mirror the sky, steep angles show depth.
@@ -446,7 +464,9 @@ function buildSea(sunset) {
         float fres = pow(1.0 - max(v.y, 0.0), 3.0);
         vec3 flat_ = normalize(vec3(v.x, 0.0, v.z));
         float glint = pow(max(dot(flat_, normalize(vec3(sunDir.x,0.0,sunDir.z))), 0.0), 6.0);
-        gl_FragColor = vec4(sky, fres * 0.42 + glint * fres * 0.3);
+        float dist = length(cameraPosition - vW);
+        float fade = 1.0 - smoothstep(900.0, 2600.0, dist); // no hard horizon band
+        gl_FragColor = vec4(sky, (fres * 0.4 + glint * fres * 0.34) * fade);
       }`,
   }));
   sheen.geometry.rotateX(-Math.PI / 2); sheen.position.y = 0.55; sheen.renderOrder = 1;
@@ -850,9 +870,9 @@ function buildTrees() {
     }
     geo.computeVertexNormals(); return geo;
   };
-  const pine1 = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(4.7, 8.6, 11, 3), 0.42), leafMat(), spots.length);
-  const pine2 = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(3.6, 7.4, 11, 3), 0.42), leafMat(), spots.length);
-  const pine3 = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(2.3, 5.6, 9, 2), 0.4), leafMat(), spots.length);
+  const pine1 = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(5.0, 8.2, 13, 4), 0.55), leafMat(), spots.length);
+  const pine2 = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(3.8, 7.0, 13, 4), 0.55), leafMat(), spots.length);
+  const pine3 = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(2.4, 5.4, 11, 3), 0.5), leafMat(), spots.length);
   const round = new THREE.InstancedMesh(jitter(new THREE.IcosahedronGeometry(4.7, 2), 0.34), leafMat(), spots.length);
   const cypress = new THREE.InstancedMesh(jitter(new THREE.ConeGeometry(2.1, 17, 9, 4), 0.3), leafMat(), spots.length);
   const ao = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11),
@@ -867,13 +887,13 @@ function buildTrees() {
     dummy.position.set(x + 1.2, h + 0.34, z + 0.8); dummy.updateMatrix();
     ao.setMatrixAt(i, dummy.matrix);
     dummy.rotation.set(0, kind * Math.PI * 2, 0);
-    if (kind > 0.93) col.setHSL(0.07, 0.52, 0.3); // a few autumn trees
-    else col.setHSL(0.32 + kind * 0.06, 0.38, 0.4 + kind * 0.16);
+    if (kind > 0.93) col.setHSL(0.07, 0.45, 0.27); // a few autumn trees
+    else col.setHSL(0.32 + kind * 0.06, 0.33, 0.3 + kind * 0.11);
     if (kind >= 0.66 && kind < 0.8) {
       dummy.scale.set(sc, sc * (0.9 + kind), sc);
       dummy.position.set(x, h + 10.5 * sc, z); dummy.updateMatrix();
       cypress.setMatrixAt(cyps, dummy.matrix);
-      cypress.setColorAt(cyps, col.setHSL(0.36, 0.4, 0.34));
+      cypress.setColorAt(cyps, col.setHSL(0.36, 0.36, 0.27));
       cyps++;
     } else if (kind < 0.66) {
       dummy.scale.setScalar(sc);
@@ -998,7 +1018,7 @@ function buildCloudShadows() {
 function buildMist(sunset) {
   const g = new THREE.Group();
   const mat = new THREE.SpriteMaterial({
-    map: cloudTex, transparent: true, opacity: sunset ? 0.2 : 0.15, depthWrite: false,
+    map: cloudTex, transparent: true, opacity: sunset ? 0.14 : 0.1, depthWrite: false,
     color: sunset ? 0xffd9b8 : 0xeaf4fa });
   [[-160, 66, -60, 620], [180, 84, -190, 540], [-420, 58, 90, 480], [60, 48, 120, 560]].forEach(([x, y, z, w]) => {
     const sp = new THREE.Sprite(mat);
@@ -1012,16 +1032,16 @@ function buildClouds(sunset) {
   let s = 31; const rand = () => (s = (s * 48271) % 2147483647) / 2147483647;
   for (let i = 0; i < 26; i++) { // cumulus clusters: stacked puffs, soft alpha
     const a = rand() * Math.PI * 2, rad = 520 + rand() * 2100;
-    const cx = Math.cos(a) * rad, cz = Math.sin(a) * rad, cy = 460 + rand() * 320;
+    const cx = Math.cos(a) * rad, cz = Math.sin(a) * rad, cy = 560 + rand() * 340;
     const puffs = 3 + Math.floor(rand() * 3);
     for (let k = 0; k < puffs; k++) {
       const mat = new THREE.SpriteMaterial({
         map: cloudTex, transparent: true, depthWrite: false,
-        opacity: 0.15 + rand() * 0.16, color: sunset ? 0xffd3ae : 0xf4f8fc });
+        opacity: 0.1 + rand() * 0.12, color: sunset ? 0xffd3ae : 0xf4f8fc });
       const sp = new THREE.Sprite(mat);
       const w = 170 + rand() * 300;
       sp.position.set(cx + (rand() - 0.5) * 260, cy + k * 26 + (rand() - 0.5) * 40, cz + (rand() - 0.5) * 160);
-      sp.scale.set(w, w * (0.3 + rand() * 0.14), 1);
+      sp.scale.set(w * 1.25, w * (0.24 + rand() * 0.1), 1);
       g.add(sp);
     }
   }

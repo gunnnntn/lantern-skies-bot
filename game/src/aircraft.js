@@ -24,8 +24,8 @@ export function buildAircraft() {
   skinTex.wrapS = skinTex.wrapT = THREE.RepeatWrapping; skinTex.repeat.set(3, 2);
   if (THREE.SRGBColorSpace) skinTex.colorSpace = THREE.SRGBColorSpace;
   const cream = new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.34, metalness: 0.38 });
-  const teal = new THREE.MeshStandardMaterial({ color: 0x146b76, roughness: 0.32, metalness: 0.42 });
-  const orange = new THREE.MeshStandardMaterial({ color: 0xd45e24, roughness: 0.38, metalness: 0.3 });
+  const teal = new THREE.MeshStandardMaterial({ color: 0x1a5763, roughness: 0.42, metalness: 0.35 });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xbc501e, roughness: 0.46, metalness: 0.25 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.7 });
 
   const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(1.55, 7.5, 6, 14), cream);

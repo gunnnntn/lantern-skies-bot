@@ -18,12 +18,12 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.2;
+renderer.toneMappingExposure = 1.06;
 document.getElementById('scene').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.5, 9000);
-const world = buildWorld(scene, shot === 5);
+const world = buildWorld(scene, shot === 5, renderer);
 const aircraft = buildAircraft(); scene.add(aircraft);
 const cockpit = buildCockpit(); cockpit.visible = false; scene.add(cockpit);
 const plane = new FlightModel();
@@ -58,11 +58,11 @@ function readInput() {
 
 // Screenshot poses: same world, plane placed mid-sortie in each view.
 const POSES = {
-  1: { pos: [-148, 162, 488], heading: -0.55, pitch: 0.03, bank: -0.24, speed: 72, throttle: 0.68, mode: 'chase', ring: 0 },
+  1: { pos: [-335, 178, 525], heading: 0.42, pitch: 0.02, bank: -0.2, speed: 72, throttle: 0.68, mode: 'chase', ring: 0 },
   2: { pos: [-150, 215, 150], heading: 0.59, pitch: 0.05, bank: 0.18, speed: 84, throttle: 0.74, mode: 'cockpit', ring: 1 },
-  3: { pos: [120, 250, -60], heading: 1.85, pitch: 0.02, bank: 0.42, speed: 90, throttle: 0.8, mode: 'side', ring: 2 },
+  3: { pos: [55, 232, -15], heading: 1.6, pitch: 0.02, bank: 0.4, speed: 90, throttle: 0.8, mode: 'side', ring: 2 },
   4: { pos: [40, 52, 575], heading: 0, pitch: -0.06, bank: 0.02, speed: 46, throttle: 0.34, mode: 'chase', ring: 5 },
-  5: { pos: [-520, 210, -240], heading: 2.25, pitch: 0.04, bank: -0.35, speed: 78, throttle: 0.66, mode: 'chase', ring: 2 },
+  5: { pos: [-455, 198, -155], heading: 2.02, pitch: 0.03, bank: -0.32, speed: 78, throttle: 0.66, mode: 'chase', ring: 2 },
 };
 if (POSES[shot]) {
   const p = POSES[shot];
